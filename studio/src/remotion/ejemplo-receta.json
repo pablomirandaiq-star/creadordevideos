@@ -1,0 +1,92 @@
+{
+  "title": "Pasta al Ajo y Aceite",
+  "durationInSeconds": 42,
+  "accentColor": "#C2410C",
+  "backgroundColor": "#F3F5F7",
+  "audioSrc": "audio/ejemplo-voz.mp3",
+  "voiceoverScript": "Hoy preparamos pasta al ajo y aceite. Sumá spaghetti, ajo, aceite de oliva, ají seco y perejil. Herví la pasta al dente, dorá el ajo con cuidado y mezclá todo. Listo para servir.",
+  "ingredients": [
+    {
+      "name": "Spaghetti",
+      "amount": "200 g",
+      "startAtSec": 4.2,
+      "icon": "🍝"
+    },
+    {
+      "name": "Ajo",
+      "amount": "4 dientes",
+      "startAtSec": 7.5,
+      "icon": "🧄"
+    },
+    {
+      "name": "Aceite de oliva",
+      "amount": "4 cdas",
+      "startAtSec": 10.8,
+      "icon": "🫒"
+    },
+    {
+      "name": "Ají seco",
+      "amount": "1 cdita",
+      "startAtSec": 14.0,
+      "icon": "🌶️"
+    },
+    {
+      "name": "Perejil fresco",
+      "amount": "2 cdas",
+      "startAtSec": 17.2,
+      "icon": "🌿"
+    }
+  ],
+  "steps": [
+    {
+      "number": 1,
+      "text": "Herví la pasta en agua con sal hasta que quede al dente.",
+      "startAtSec": 21.0,
+      "durationSec": 6.5
+    },
+    {
+      "number": 2,
+      "text": "Dorá el ajo en aceite a fuego medio sin quemarlo.",
+      "startAtSec": 27.5,
+      "durationSec": 5.5
+    },
+    {
+      "number": 3,
+      "text": "Mezclá pasta, aceite, ají y perejil. Serví al momento.",
+      "startAtSec": 33.5,
+      "durationSec": 6.0
+    }
+  ],
+  "captions": [
+    {
+      "text": "Hoy: pasta al ajo y aceite",
+      "startAtSec": 0.4,
+      "endAtSec": 3.8
+    },
+    {
+      "text": "Sumá los ingredientes",
+      "startAtSec": 4.0,
+      "endAtSec": 8.0
+    },
+    {
+      "text": "Ajo, aceite y un toque de ají",
+      "startAtSec": 10.5,
+      "endAtSec": 16.5
+    },
+    {
+      "text": "Herví la pasta al dente",
+      "startAtSec": 21.0,
+      "endAtSec": 26.5
+    },
+    {
+      "text": "Dorá el ajo con cuidado",
+      "startAtSec": 27.5,
+      "endAtSec": 32.5
+    },
+    {
+      "text": "Mezclá y listo para servir",
+      "startAtSec": 33.5,
+      "endAtSec": 40.0
+    }
+  ]
+}

@@ -1,16 +1,23 @@
 # Creador de videos de recetas
 
-Proyecto para generar videos verticales de recetas (Reels / Shorts / TikTok) con **Remotion** + postproducción **FFmpeg**.
+Dos superficies en el mismo repo:
 
-Todo el código de video vive en la carpeta [`video/`](./video/).
+| Carpeta | Qué es |
+|---|---|
+| [`studio/`](./studio/) | **Recipe Video Studio** — app web Next.js (IA multi-provider, editor, Remotion Player, render MP4) |
+| [`video/`](./video/) | Pipeline Remotion CLI + script `render:recipe` |
+
+## Arranque rápido (app web)
 
 ```bash
-cd video
+cd studio
 npm install
-npm run dev          # Remotion Studio
-npm run render:recipe
+cp .env.example .env.local   # opcional
+npm run dev
 ```
 
-Guía completa: [`video/README.md`](./video/README.md).
+Abrí `http://127.0.0.1:3460`, configurá tu API key en **Settings IA** y generá una receta.
 
-Skills de agente instalados en `.agents/skills/` (Remotion) y el skill local de FFmpeg (`npx ffmpeg-skill --cursor`).
+Guía detallada: [`studio/README.md`](./studio/README.md).
+
+Skills de agente: `.agents/skills/` (Remotion). FFmpeg: `npx ffmpeg-skill --cursor`.
