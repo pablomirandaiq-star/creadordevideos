@@ -19,12 +19,14 @@ npm run dev
 
 Abrí `http://127.0.0.1:3460`.
 
-1. Andá a **Settings IA** y pegá tu API key (se guarda en `localStorage`).
-2. Escribí una idea de receta + reglas en el panel izquierdo.
-3. **Generar guion y escenas con IA**.
-4. Ajustá tiempos en el editor / JSON.
-5. Subí audio o generá TTS.
-6. **Renderizar MP4** y descargá el archivo.
+1. Andá a **Settings IA** y pegá tu API key (se guarda **por usuario** en Postgres).
+2. Escribí una idea de receta + reglas en el panel izquierdo (también se persisten).
+3. **Generar guion y escenas con IA** — la receta queda guardada en tu workspace.
+4. Ajustá tiempos en el editor / JSON (autosave).
+5. Subí audio o generá TTS (audio en DB, asociado a tu usuario).
+6. **Renderizar MP4** — el video final también se guarda y se descarga desde `/api/media/...`.
+
+En local, sin `DATABASE_URL`, se usa PGlite (`.pglite/`). En publish, la plataforma crea Postgres.
 
 ### Requisitos
 

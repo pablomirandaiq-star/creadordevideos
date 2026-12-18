@@ -58,8 +58,9 @@ export function SettingsDialog({ settings, onSave }: SettingsDialogProps) {
         <DialogHeader>
           <DialogTitle>Configuración de IA</DialogTitle>
           <DialogDescription>
-            Las claves se guardan solo en este navegador (localStorage). También
-            podés usar variables en `.env.local` como fallback del servidor.
+            La configuración se guarda en el servidor, asociada a tu usuario.
+            También podés usar variables en `.env.local` / App Secrets como
+            fallback.
           </DialogDescription>
         </DialogHeader>
 

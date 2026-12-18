@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     "@remotion/renderer",
     "@remotion/compositor",
     "@remotion/cli",
+    "@electric-sql/pglite",
   ],
   turbopack: {
     rules: {

@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
-import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { assertSameOrigin } from "@/lib/csrf";
+import { privateHeaders, requireViewer } from "@/lib/auth";
+import { storeMedia } from "@/lib/user-store";
 
 export async function POST(request: Request) {
   const blocked = assertSameOrigin(request);
   if (blocked) return blocked;
+
+  const viewer = await requireViewer(request);
+  if (viewer instanceof Response) return viewer;
 
   try {
     const form = await request.formData();
@@ -23,18 +26,23 @@ export async function POST(request: Request) {
       );
     }
 
-    const uploadsDir = path.join(process.cwd(), "public", "uploads");
-    await mkdir(uploadsDir, { recursive: true });
-    const fileName = `upload-${randomUUID().slice(0, 8)}${ext}`;
-    const absolutePath = path.join(uploadsDir, fileName);
     const buffer = Buffer.from(await file.arrayBuffer());
-    await writeFile(absolutePath, buffer);
-
-    const relativePath = `uploads/${fileName}`;
-    return NextResponse.json({
-      audioSrc: relativePath,
-      url: `/${relativePath}`,
+    const stored = await storeMedia({
+      viewer,
+      kind: "audio",
+      filename: file.name,
+      contentType: file.type || "audio/mpeg",
+      data: buffer,
     });
+
+    return NextResponse.json(
+      {
+        audioSrc: stored.audioSrc,
+        url: stored.url,
+        id: stored.id,
+      },
+      { headers: privateHeaders },
+    );
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Error al subir audio";

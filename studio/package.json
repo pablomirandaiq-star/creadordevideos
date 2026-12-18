@@ -4,16 +4,18 @@
   "private": true,
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3460",
-    "build": "next build",
+    "build": "next build && node scripts/migrate.mjs",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.145",
     "@ai-sdk/openai": "^4.0.140",
     "@ai-sdk/xai": "^5.0.67",
     "@base-ui/react": "^1.10.0",
+    "@electric-sql/pglite": "^0.6.3",
     "@remotion/bundler": "^4.0.550",
     "@remotion/cli": "^4.0.550",
     "@remotion/google-fonts": "^4.0.550",
@@ -26,6 +28,7 @@
     "cn": "^0.5.2",
     "lucide-react": "^1.94.0",
     "next": "16.5.3",
+    "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "^4.0.550",
@@ -36,6 +39,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",

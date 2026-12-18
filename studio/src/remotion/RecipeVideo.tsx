@@ -19,6 +19,17 @@ const { fontFamily } = loadFont("normal", {
   subsets: ["latin"],
 });
 
+function resolveAudioSrc(audioSrc: string): string | null {
+  if (!audioSrc) return null;
+  if (audioSrc.startsWith("media:")) {
+    return `/api/media/${audioSrc.slice("media:".length)}`;
+  }
+  if (audioSrc.startsWith("/") || audioSrc.startsWith("http")) {
+    return audioSrc;
+  }
+  return staticFile(audioSrc);
+}
+
 export const RecipeVideo: React.FC<Recipe> = ({
   title,
   accentColor,
@@ -33,6 +44,7 @@ export const RecipeVideo: React.FC<Recipe> = ({
     ingredients.length > 0
       ? Math.min(...ingredients.map((item) => item.startAtSec))
       : 3.5;
+  const resolvedAudio = resolveAudioSrc(audioSrc);
 
   return (
     <AbsoluteFill
@@ -47,7 +59,7 @@ export const RecipeVideo: React.FC<Recipe> = ({
         }}
       />
 
-      {audioSrc ? <Audio src={staticFile(audioSrc)} /> : null}
+      {resolvedAudio ? <Audio src={resolvedAudio} /> : null}
 
       <TitleIntro
         title={title}

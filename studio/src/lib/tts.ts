@@ -1,7 +1,5 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { generateSpeech } from "ai";
-import { writeFile, mkdir } from "node:fs/promises";
-import path from "node:path";
 import type { AiClientSettings } from "./ai-settings";
 
 function resolveTtsKey(settings: AiClientSettings): string {
@@ -21,12 +19,11 @@ function resolveTtsKey(settings: AiClientSettings): string {
   return "";
 }
 
-export async function synthesizeVoiceover(args: {
+export async function synthesizeVoiceoverBuffer(args: {
   settings: AiClientSettings;
   script: string;
-  jobId: string;
-}): Promise<{ relativePath: string; absolutePath: string }> {
-  const { settings, script, jobId } = args;
+}): Promise<Buffer> {
+  const { settings, script } = args;
   if (settings.ttsProvider === "none") {
     throw new Error("TTS no está configurado.");
   }
@@ -36,12 +33,6 @@ export async function synthesizeVoiceover(args: {
     throw new Error("Falta API key de TTS.");
   }
 
-  const uploadsDir = path.join(process.cwd(), "public", "uploads");
-  await mkdir(uploadsDir, { recursive: true });
-  const fileName = `tts-${jobId}.mp3`;
-  const absolutePath = path.join(uploadsDir, fileName);
-  const relativePath = `uploads/${fileName}`;
-
   if (settings.ttsProvider === "openai") {
     const openai = createOpenAI({ apiKey });
     const speech = await generateSpeech({
@@ -49,10 +40,7 @@ export async function synthesizeVoiceover(args: {
       text: script,
       voice: settings.ttsVoice?.trim() || "nova",
     });
-
-    const bytes = speech.audio.uint8Array;
-    await writeFile(absolutePath, Buffer.from(bytes));
-    return { relativePath, absolutePath };
+    return Buffer.from(speech.audio.uint8Array);
   }
 
   if (settings.ttsProvider === "elevenlabs") {
@@ -79,9 +67,7 @@ export async function synthesizeVoiceover(args: {
       throw new Error(`ElevenLabs TTS falló: ${response.status} ${detail}`);
     }
 
-    const buffer = Buffer.from(await response.arrayBuffer());
-    await writeFile(absolutePath, buffer);
-    return { relativePath, absolutePath };
+    return Buffer.from(await response.arrayBuffer());
   }
 
   throw new Error(`Proveedor TTS no soportado: ${settings.ttsProvider}`);

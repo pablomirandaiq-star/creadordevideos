@@ -47,4 +47,5 @@ next-env.d.ts
 /public/renders/*
 !/public/renders/.gitkeep
 /tmp/
+.pglite/
 

@@ -1,14 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import ejemploReceta from "@/remotion/ejemplo-receta.json";
 import type { Recipe } from "@/remotion/schema/recipeSchema";
 import { recipeSchema } from "@/remotion/schema/recipeSchema";
-import {
-  DEFAULT_SYSTEM_PROMPT,
-  type PromptPreset,
-} from "@/lib/ai-settings";
-import { useAiSettings } from "@/hooks/use-ai-settings";
+import { useWorkspace } from "@/hooks/use-workspace";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { RecipePreview } from "@/components/recipe-preview";
 import { Badge } from "@/components/ui/badge";
@@ -19,26 +14,34 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 
-const initialRecipe = ejemploReceta as Recipe;
-
 export function StudioApp() {
-  const { settings, saveSettings, presets, savePresets, hydrated } =
-    useAiSettings();
+  const {
+    hydrated,
+    loadError,
+    viewer,
+    settings,
+    saveSettings,
+    presets,
+    addPreset,
+    systemPrompt,
+    setSystemPrompt,
+    idea,
+    setIdea,
+    recipe,
+    setRecipe,
+    recipeId,
+    setRecipeId,
+    recipes,
+    refresh,
+  } = useWorkspace();
 
-  const [idea, setIdea] = useState(
-    "Pasta al ajo y aceite para un reel de 40 segundos",
-  );
-  const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT);
   const [presetName, setPresetName] = useState("");
-  const [recipe, setRecipe] = useState<Recipe>(initialRecipe);
-  const [rawJson, setRawJson] = useState(
-    JSON.stringify(initialRecipe, null, 2),
-  );
+  const [rawJson, setRawJson] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"generate" | "tts" | "render" | "upload" | null>(
-    null,
-  );
+  const [busy, setBusy] = useState<
+    "generate" | "tts" | "render" | "upload" | null
+  >(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
 
   const syncRecipe = (next: Recipe) => {
@@ -48,10 +51,10 @@ export function StudioApp() {
 
   const applyRawJson = () => {
     try {
-      const parsed = recipeSchema.parse(JSON.parse(rawJson));
-      setRecipe(parsed);
+      const parsed = recipeSchema.parse(JSON.parse(rawJson || "{}"));
+      syncRecipe(parsed);
       setError(null);
-      setStatus("JSON aplicado al editor.");
+      setStatus("JSON aplicado y guardado en tu workspace.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "JSON inválido");
     }
@@ -75,7 +78,9 @@ export function StudioApp() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error al generar");
       syncRecipe(data.recipe as Recipe);
-      setStatus("Guion y escenas generados con IA.");
+      setRecipeId(data.recipeId ?? null);
+      await refresh();
+      setStatus("Guion generado y guardado en tu cuenta.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al generar");
     } finally {
@@ -93,7 +98,7 @@ export function StudioApp() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error al subir audio");
       syncRecipe({ ...recipe, audioSrc: data.audioSrc });
-      setStatus(`Audio cargado: ${data.audioSrc}`);
+      setStatus(`Audio guardado en tu workspace: ${data.audioSrc}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al subir audio");
     } finally {
@@ -120,7 +125,7 @@ export function StudioApp() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error TTS");
       syncRecipe({ ...recipe, audioSrc: data.audioSrc });
-      setStatus(`TTS generado: ${data.audioSrc}`);
+      setStatus(`TTS guardado: ${data.audioSrc}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error TTS");
     } finally {
@@ -132,17 +137,17 @@ export function StudioApp() {
     setBusy("render");
     setError(null);
     setDownloadUrl(null);
-    setStatus("Renderizando… esto puede tardar unos minutos.");
+    setStatus("Renderizando y guardando el MP4 en tu workspace…");
     try {
       const res = await fetch("/api/render-video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipe }),
+        body: JSON.stringify({ recipe, recipeId }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error al renderizar");
       setDownloadUrl(data.downloadUrl);
-      setStatus("MP4 listo para descargar.");
+      setStatus("MP4 listo. Quedó guardado en tu cuenta.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al renderizar");
       setStatus(null);
@@ -151,21 +156,37 @@ export function StudioApp() {
     }
   };
 
-  const savePreset = () => {
-    const name = presetName.trim() || `Preset ${presets.length + 1}`;
-    const next: PromptPreset[] = [
-      ...presets,
-      { id: crypto.randomUUID(), name, content: systemPrompt },
-    ];
-    savePresets(next);
-    setPresetName("");
-    setStatus(`Preset guardado: ${name}`);
+  const savePreset = async () => {
+    try {
+      const name = presetName.trim() || `Preset ${presets.length + 1}`;
+      await addPreset({
+        id: crypto.randomUUID(),
+        name,
+        content: systemPrompt,
+      });
+      setPresetName("");
+      setStatus(`Preset guardado en el servidor: ${name}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error al guardar preset");
+    }
   };
 
   if (!hydrated) {
     return (
       <div className="flex min-h-screen items-center justify-center text-muted-foreground">
-        Cargando Studio…
+        Cargando tu workspace…
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-6 text-center">
+        <div className="max-w-md space-y-3">
+          <h1 className="text-xl font-semibold">No se pudo cargar el workspace</h1>
+          <p className="text-sm text-muted-foreground">{loadError}</p>
+          <Button onClick={() => void refresh()}>Reintentar</Button>
+        </div>
       </div>
     );
   }
@@ -182,22 +203,27 @@ export function StudioApp() {
               Generá Reels de recetas con IA
             </h1>
           </div>
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary">{durationLabel}</Badge>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {viewer ? (
+              <Badge variant="secondary">
+                {viewer.name}
+                {viewer.simulated ? " · viewer simulado" : ""}
+              </Badge>
+            ) : null}
+            <Badge variant="outline">{durationLabel}</Badge>
             <SettingsDialog settings={settings} onSave={saveSettings} />
           </div>
         </div>
       </header>
 
       <main className="mx-auto grid max-w-[1600px] gap-4 p-4 md:grid-cols-[320px_minmax(0,1fr)_300px] md:p-6 lg:grid-cols-[340px_minmax(0,1fr)_320px]">
-        {/* Left: inputs */}
         <section className="flex flex-col gap-4 rounded-2xl border border-border/80 bg-background/90 p-4 shadow-sm">
           <div>
             <h2 className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
               Inputs
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Idea cruda + manuales / reglas para la IA.
+              Se guardan por usuario en el servidor (Postgres).
             </p>
           </div>
 
@@ -208,7 +234,6 @@ export function StudioApp() {
               value={idea}
               onChange={(e) => setIdea(e.target.value)}
               className="min-h-32"
-              placeholder="Pegá tu idea, ingredientes o guion suelto…"
             />
           </div>
 
@@ -230,7 +255,7 @@ export function StudioApp() {
                 onChange={(e) => setPresetName(e.target.value)}
                 placeholder="Nombre del preset"
               />
-              <Button variant="outline" onClick={savePreset}>
+              <Button variant="outline" onClick={() => void savePreset()}>
                 Guardar
               </Button>
             </div>
@@ -254,10 +279,26 @@ export function StudioApp() {
             )}
           </div>
 
+          {recipes.length > 0 ? (
+            <div className="grid gap-2">
+              <Label>Recetas guardadas</Label>
+              <div className="flex flex-wrap gap-2">
+                {recipes.map((item) => (
+                  <Badge
+                    key={item.id}
+                    variant={item.isActive ? "default" : "outline"}
+                  >
+                    {item.title}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <Button
             className="w-full bg-[#C2410C] text-white hover:bg-[#9A3412]"
             disabled={busy !== null || idea.trim().length < 3}
-            onClick={generate}
+            onClick={() => void generate()}
           >
             {busy === "generate"
               ? "Generando…"
@@ -265,20 +306,24 @@ export function StudioApp() {
           </Button>
         </section>
 
-        {/* Center: editor */}
         <section className="rounded-2xl border border-border/80 bg-background/90 p-4 shadow-sm">
-          <div className="mb-4 flex items-end justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
-                Editor
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Ajustá tiempos, colores y guion antes del render.
-              </p>
-            </div>
+          <div className="mb-4">
+            <h2 className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
+              Editor
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Los cambios se autosavean en tu workspace.
+            </p>
           </div>
 
-          <Tabs defaultValue="structured">
+          <Tabs
+            defaultValue="structured"
+            onValueChange={(value) => {
+              if (value === "json") {
+                setRawJson(JSON.stringify(recipe, null, 2));
+              }
+            }}
+          >
             <TabsList>
               <TabsTrigger value="structured">Estructurado</TabsTrigger>
               <TabsTrigger value="json">JSON</TabsTrigger>
@@ -357,13 +402,9 @@ export function StudioApp() {
                       value={item.name}
                       onChange={(e) => {
                         const ingredients = [...recipe.ingredients];
-                        ingredients[index] = {
-                          ...item,
-                          name: e.target.value,
-                        };
+                        ingredients[index] = { ...item, name: e.target.value };
                         syncRecipe({ ...recipe, ingredients });
                       }}
-                      placeholder="Nombre"
                     />
                     <Input
                       value={item.amount}
@@ -375,7 +416,6 @@ export function StudioApp() {
                         };
                         syncRecipe({ ...recipe, ingredients });
                       }}
-                      placeholder="Cantidad"
                     />
                     <Input
                       type="number"
@@ -389,7 +429,6 @@ export function StudioApp() {
                         };
                         syncRecipe({ ...recipe, ingredients });
                       }}
-                      placeholder="startAtSec"
                     />
                   </div>
                 ))}
@@ -423,7 +462,6 @@ export function StudioApp() {
                           };
                           syncRecipe({ ...recipe, steps });
                         }}
-                        placeholder="startAtSec"
                       />
                       <Input
                         type="number"
@@ -437,7 +475,6 @@ export function StudioApp() {
                           };
                           syncRecipe({ ...recipe, steps });
                         }}
-                        placeholder="durationSec"
                       />
                     </div>
                   </div>
@@ -448,24 +485,23 @@ export function StudioApp() {
             <TabsContent value="json" className="mt-4 space-y-3">
               <Textarea
                 className="min-h-[480px] font-mono text-xs"
-                value={rawJson}
+                value={rawJson || JSON.stringify(recipe, null, 2)}
                 onChange={(e) => setRawJson(e.target.value)}
               />
               <Button variant="outline" onClick={applyRawJson}>
-                Aplicar JSON
+                Aplicar y guardar JSON
               </Button>
             </TabsContent>
           </Tabs>
         </section>
 
-        {/* Right: preview + export */}
         <section className="flex flex-col gap-4 rounded-2xl border border-border/80 bg-background/90 p-4 shadow-sm">
           <div>
             <h2 className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
               Preview y export
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Player Remotion en vivo + render MP4.
+              Audio y MP4 también quedan asociados a tu usuario.
             </p>
           </div>
 
@@ -492,7 +528,7 @@ export function StudioApp() {
               <Button
                 variant="outline"
                 disabled={busy !== null}
-                onClick={generateTts}
+                onClick={() => void generateTts()}
               >
                 {busy === "tts" ? "Generando TTS…" : "Generar voz con TTS"}
               </Button>
@@ -502,7 +538,7 @@ export function StudioApp() {
           <Button
             className="w-full"
             disabled={busy !== null}
-            onClick={renderVideo}
+            onClick={() => void renderVideo()}
           >
             {busy === "render" ? "Renderizando…" : "Renderizar MP4"}
           </Button>
@@ -527,12 +563,6 @@ export function StudioApp() {
               {error}
             </p>
           ) : null}
-
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Proveedor activo: <strong>{settings.provider}</strong> /{" "}
-            <strong>{settings.model}</strong>. Las API keys no se escriben en el
-            código; se usan desde Settings o `.env.local`.
-          </p>
         </section>
       </main>
     </div>
