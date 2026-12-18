@@ -26,7 +26,20 @@ Abrí `http://127.0.0.1:3460`.
 5. Subí audio o generá TTS (audio en DB, asociado a tu usuario).
 6. **Renderizar MP4** — el video final también se guarda y se descarga desde `/api/media/...`.
 
-En local, sin `DATABASE_URL`, se usa PGlite (`.pglite/`). En publish, la plataforma crea Postgres.
+### Base de datos (Sistema Beneesse)
+
+Las tablas viven en el proyecto Supabase **Sistema Beneesse**, schema `recipe_studio`
+(aislado del sistema clínico), con **RLS** activo y sin acceso para `anon`/`authenticated`
+(el backend entra con la connection string / service role).
+
+En `.env.local`:
+
+```bash
+SUPABASE_DB_URL=postgresql://...  # URI de Database Settings
+SUPABASE_URL=https://zlgdwitqykhhcovtsyok.supabase.co
+```
+
+Sin `SUPABASE_DB_URL` / `DATABASE_URL` en local, cae a PGlite (`.pglite/`).
 
 ### Requisitos
 

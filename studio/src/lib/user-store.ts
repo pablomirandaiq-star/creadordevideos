@@ -34,7 +34,8 @@ export async function getUserSettings(
   viewer: ViewerContext,
 ): Promise<AiClientSettings> {
   const rows = await sql<SettingsRow>(
-    `select settings from user_settings where user_sub = $1 and app_stage = $2`,
+    `select settings from recipe_studio.user_settings
+     where user_sub = $1 and app_stage = $2`,
     [viewer.sub, viewer.stage],
   );
   if (!rows[0]) return DEFAULT_AI_SETTINGS;
@@ -46,7 +47,7 @@ export async function saveUserSettings(
   settings: AiClientSettings,
 ): Promise<void> {
   await sql(
-    `insert into user_settings (user_sub, app_stage, settings, updated_at)
+    `insert into recipe_studio.user_settings (user_sub, app_stage, settings, updated_at)
      values ($1, $2, $3::jsonb, now())
      on conflict (user_sub, app_stage)
      do update set settings = excluded.settings, updated_at = now()`,
@@ -58,7 +59,7 @@ export async function listPresets(
   viewer: ViewerContext,
 ): Promise<PromptPreset[]> {
   const rows = await sql<PresetRow>(
-    `select id, name, content from prompt_presets
+    `select id, name, content from recipe_studio.prompt_presets
      where user_sub = $1 and app_stage = $2
      order by created_at asc`,
     [viewer.sub, viewer.stage],
@@ -72,11 +73,12 @@ export async function upsertPreset(
 ): Promise<PromptPreset> {
   const id = preset.id || randomUUID();
   await sql(
-    `insert into prompt_presets (id, user_sub, app_stage, name, content)
+    `insert into recipe_studio.prompt_presets (id, user_sub, app_stage, name, content)
      values ($1, $2, $3, $4, $5)
      on conflict (id) do update
      set name = excluded.name, content = excluded.content
-     where prompt_presets.user_sub = $2 and prompt_presets.app_stage = $3`,
+     where recipe_studio.prompt_presets.user_sub = $2
+       and recipe_studio.prompt_presets.app_stage = $3`,
     [id, viewer.sub, viewer.stage, preset.name, preset.content],
   );
   return { ...preset, id };
@@ -87,7 +89,8 @@ export async function deletePreset(
   id: string,
 ): Promise<void> {
   await sql(
-    `delete from prompt_presets where id = $1 and user_sub = $2 and app_stage = $3`,
+    `delete from recipe_studio.prompt_presets
+     where id = $1 and user_sub = $2 and app_stage = $3`,
     [id, viewer.sub, viewer.stage],
   );
 }
@@ -97,7 +100,7 @@ export async function getWorkspace(viewer: ViewerContext): Promise<{
   ideaDraft: string;
 }> {
   const rows = await sql<WorkspaceRow>(
-    `select system_prompt, idea_draft from workspace_meta
+    `select system_prompt, idea_draft from recipe_studio.workspace_meta
      where user_sub = $1 and app_stage = $2`,
     [viewer.sub, viewer.stage],
   );
@@ -112,7 +115,8 @@ export async function saveWorkspace(
   data: { systemPrompt: string; ideaDraft: string },
 ): Promise<void> {
   await sql(
-    `insert into workspace_meta (user_sub, app_stage, system_prompt, idea_draft, updated_at)
+    `insert into recipe_studio.workspace_meta
+       (user_sub, app_stage, system_prompt, idea_draft, updated_at)
      values ($1, $2, $3, $4, now())
      on conflict (user_sub, app_stage)
      do update set system_prompt = excluded.system_prompt,
@@ -125,7 +129,7 @@ export async function saveWorkspace(
 export async function listRecipes(viewer: ViewerContext) {
   return sql<RecipeRow>(
     `select id, title, recipe, is_active, updated_at::text
-     from recipes
+     from recipe_studio.recipes
      where user_sub = $1 and app_stage = $2
      order by updated_at desc`,
     [viewer.sub, viewer.stage],
@@ -135,7 +139,7 @@ export async function listRecipes(viewer: ViewerContext) {
 export async function getActiveRecipe(viewer: ViewerContext) {
   const rows = await sql<RecipeRow>(
     `select id, title, recipe, is_active, updated_at::text
-     from recipes
+     from recipe_studio.recipes
      where user_sub = $1 and app_stage = $2 and is_active = true
      limit 1`,
     [viewer.sub, viewer.stage],
@@ -153,21 +157,23 @@ export async function saveRecipe(
 
   if (makeActive) {
     await sql(
-      `update recipes set is_active = false
+      `update recipe_studio.recipes set is_active = false
        where user_sub = $1 and app_stage = $2`,
       [viewer.sub, viewer.stage],
     );
   }
 
   await sql(
-    `insert into recipes (id, user_sub, app_stage, title, recipe, is_active, updated_at)
+    `insert into recipe_studio.recipes
+       (id, user_sub, app_stage, title, recipe, is_active, updated_at)
      values ($1, $2, $3, $4, $5::jsonb, $6, now())
      on conflict (id) do update
      set title = excluded.title,
          recipe = excluded.recipe,
          is_active = excluded.is_active,
          updated_at = now()
-     where recipes.user_sub = $2 and recipes.app_stage = $3`,
+     where recipe_studio.recipes.user_sub = $2
+       and recipe_studio.recipes.app_stage = $3`,
     [
       id,
       viewer.sub,
@@ -190,7 +196,8 @@ export async function storeMedia(args: {
 }) {
   const id = randomUUID().replace(/-/g, "").slice(0, 16);
   await sql(
-    `insert into media_assets (id, user_sub, app_stage, kind, filename, content_type, data)
+    `insert into recipe_studio.media_assets
+       (id, user_sub, app_stage, kind, filename, content_type, data)
      values ($1, $2, $3, $4, $5, $6, $7)`,
     [
       id,
@@ -215,7 +222,7 @@ export async function getMedia(
 ): Promise<MediaRow | null> {
   const rows = await sql<MediaRow>(
     `select id, kind, filename, content_type, data
-     from media_assets
+     from recipe_studio.media_assets
      where id = $1 and user_sub = $2 and app_stage = $3`,
     [id, viewer.sub, viewer.stage],
   );
@@ -234,7 +241,6 @@ export function toBuffer(data: Buffer | Uint8Array | string): Buffer {
   if (Buffer.isBuffer(data)) return data;
   if (data instanceof Uint8Array) return Buffer.from(data);
   if (typeof data === "string") {
-    // PGlite / pg may return hex
     if (data.startsWith("\\x")) return Buffer.from(data.slice(2), "hex");
     return Buffer.from(data, "base64");
   }
