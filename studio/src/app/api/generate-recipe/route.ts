@@ -4,28 +4,11 @@ import { assertSameOrigin } from "@/lib/csrf";
 import { privateHeaders, requireViewer } from "@/lib/auth";
 import { generateRecipeWithAi } from "@/lib/ai-provider";
 import { getUserSettings, saveRecipe, saveWorkspace } from "@/lib/user-store";
-import type { AiClientSettings } from "@/lib/ai-settings";
+import { LIMITS } from "@/lib/limits";
 
 const bodySchema = z.object({
-  idea: z.string().min(3),
-  systemPrompt: z.string().min(1),
-  settings: z
-    .object({
-      provider: z.enum([
-        "openai",
-        "gemini",
-        "grok",
-        "custom-openai-compatible",
-      ]),
-      model: z.string().min(1),
-      apiKey: z.string().optional().default(""),
-      baseURL: z.string().optional(),
-      ttsProvider: z.enum(["none", "openai", "elevenlabs"]).optional(),
-      ttsApiKey: z.string().optional(),
-      ttsModel: z.string().optional(),
-      ttsVoice: z.string().optional(),
-    })
-    .optional(),
+  idea: z.string().min(3).max(LIMITS.ideaMaxChars),
+  systemPrompt: z.string().min(1).max(LIMITS.systemPromptMaxChars),
 });
 
 export async function POST(request: Request) {
@@ -38,11 +21,8 @@ export async function POST(request: Request) {
   try {
     const json = await request.json();
     const parsed = bodySchema.parse(json);
-    const savedSettings = await getUserSettings(viewer);
-    const settings = {
-      ...savedSettings,
-      ...(parsed.settings as Partial<AiClientSettings> | undefined),
-    } as AiClientSettings;
+    // Only trusted settings from the viewer's saved workspace (never from the body).
+    const settings = await getUserSettings(viewer);
 
     const recipe = await generateRecipeWithAi({
       settings,
@@ -53,6 +33,13 @@ export async function POST(request: Request) {
     const normalized = {
       ...recipe,
       audioSrc: recipe.audioSrc || "audio/ejemplo-voz.mp3",
+      durationInSeconds: Math.min(
+        Math.max(recipe.durationInSeconds, 1),
+        LIMITS.recipeMaxSeconds,
+      ),
+      ingredients: recipe.ingredients.slice(0, LIMITS.recipeMaxIngredients),
+      steps: recipe.steps.slice(0, LIMITS.recipeMaxSteps),
+      captions: (recipe.captions ?? []).slice(0, LIMITS.recipeMaxCaptions),
     };
 
     const saved = await saveRecipe(viewer, normalized, { makeActive: true });

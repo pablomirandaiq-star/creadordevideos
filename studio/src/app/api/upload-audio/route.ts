@@ -3,6 +3,7 @@ import path from "node:path";
 import { assertSameOrigin } from "@/lib/csrf";
 import { privateHeaders, requireViewer } from "@/lib/auth";
 import { storeMedia } from "@/lib/user-store";
+import { LIMITS } from "@/lib/limits";
 
 export async function POST(request: Request) {
   const blocked = assertSameOrigin(request);
@@ -26,11 +27,28 @@ export async function POST(request: Request) {
       );
     }
 
+    if (file.size <= 0 || file.size > LIMITS.uploadMaxBytes) {
+      return NextResponse.json(
+        {
+          error: `El archivo debe pesar entre 1 byte y ${Math.floor(LIMITS.uploadMaxBytes / (1024 * 1024))} MB`,
+        },
+        { status: 400 },
+      );
+    }
+
     const buffer = Buffer.from(await file.arrayBuffer());
+    if (buffer.byteLength > LIMITS.uploadMaxBytes) {
+      return NextResponse.json(
+        { error: "Archivo demasiado grande" },
+        { status: 400 },
+      );
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80);
     const stored = await storeMedia({
       viewer,
       kind: "audio",
-      filename: file.name,
+      filename: safeName || `audio${ext}`,
       contentType: file.type || "audio/mpeg",
       data: buffer,
     });

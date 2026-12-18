@@ -5,27 +5,10 @@ import { assertSameOrigin } from "@/lib/csrf";
 import { privateHeaders, requireViewer } from "@/lib/auth";
 import { getUserSettings, storeMedia } from "@/lib/user-store";
 import { synthesizeVoiceoverBuffer } from "@/lib/tts";
-import type { AiClientSettings } from "@/lib/ai-settings";
+import { LIMITS } from "@/lib/limits";
 
 const bodySchema = z.object({
-  script: z.string().min(1),
-  settings: z
-    .object({
-      provider: z.enum([
-        "openai",
-        "gemini",
-        "grok",
-        "custom-openai-compatible",
-      ]),
-      model: z.string(),
-      apiKey: z.string().optional().default(""),
-      baseURL: z.string().optional(),
-      ttsProvider: z.enum(["none", "openai", "elevenlabs"]),
-      ttsApiKey: z.string().optional(),
-      ttsModel: z.string().optional(),
-      ttsVoice: z.string().optional(),
-    })
-    .optional(),
+  script: z.string().min(1).max(LIMITS.ttsScriptMaxChars),
 });
 
 export async function POST(request: Request) {
@@ -38,13 +21,19 @@ export async function POST(request: Request) {
   try {
     const json = await request.json();
     const parsed = bodySchema.parse(json);
-    const saved = await getUserSettings(viewer);
-    const settings = (parsed.settings as AiClientSettings | undefined) ?? saved;
+    const settings = await getUserSettings(viewer);
 
     const buffer = await synthesizeVoiceoverBuffer({
       settings,
       script: parsed.script,
     });
+
+    if (buffer.byteLength > LIMITS.uploadMaxBytes) {
+      return NextResponse.json(
+        { error: "El audio TTS supera el tamaño máximo permitido." },
+        { status: 400 },
+      );
+    }
 
     const stored = await storeMedia({
       viewer,

@@ -73,7 +73,7 @@ export function StudioApp() {
       const res = await fetch("/api/generate-recipe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idea, systemPrompt, settings }),
+        body: JSON.stringify({ idea, systemPrompt }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error al generar");
@@ -119,7 +119,6 @@ export function StudioApp() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           script: recipe.voiceoverScript,
-          settings,
         }),
       });
       const data = await res.json();
